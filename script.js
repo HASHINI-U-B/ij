@@ -7,6 +7,48 @@ const game = {
   lastTime: 0,
   isRunning: false,
   dustMotes: [],
+  playfield: {
+    x: 60,
+    y: 55,
+    width: 680,
+    height: 490,
+  },
+  heliostats: [
+    { id: "H1", x: 115, y: 145, radius: 18, angle: 0.25 },
+    { id: "H2", x: 115, y: 310, radius: 18, angle: -0.15 },
+  ],
+  mirrorMounts: [
+    { id: "M1", x: 290, y: 155, angle: Math.PI / 4, radius: 22 },
+    { id: "M2", x: 470, y: 245, angle: -Math.PI / 6, radius: 22 },
+    { id: "M3", x: 310, y: 385, angle: Math.PI / 3, radius: 22 },
+    { id: "M4", x: 520, y: 410, angle: -Math.PI / 4, radius: 22 },
+  ],
+  collectors: [
+    {
+      id: "C1",
+      x: 640,
+      y: 160,
+      minY: 105,
+      maxY: 265,
+      speed: 55,
+      dir: 1,
+      width: 34,
+      height: 46,
+      axis: "y",
+    },
+    {
+      id: "C2",
+      x: 560,
+      y: 495,
+      minX: 220,
+      maxX: 650,
+      speed: 75,
+      dir: 1,
+      width: 48,
+      height: 32,
+      axis: "x",
+    },
+  ],
 };
 
 function init() {
@@ -37,6 +79,29 @@ function update(deltaTime) {
     if (mote.x < 0) mote.x = game.width;
     if (mote.x > game.width) mote.x = 0;
   }
+
+  // Update moving collectors along their tracks
+  for (const col of game.collectors) {
+    if (col.axis === "y") {
+      col.y += col.speed * col.dir * deltaTime;
+      if (col.y >= col.maxY) {
+        col.y = col.maxY;
+        col.dir = -1;
+      } else if (col.y <= col.minY) {
+        col.y = col.minY;
+        col.dir = 1;
+      }
+    } else if (col.axis === "x") {
+      col.x += col.speed * col.dir * deltaTime;
+      if (col.x >= col.maxX) {
+        col.x = col.maxX;
+        col.dir = -1;
+      } else if (col.x <= col.minX) {
+        col.x = col.minX;
+        col.dir = 1;
+      }
+    }
+  }
 }
 
 function draw() {
@@ -50,6 +115,10 @@ function draw() {
   drawSideLoom();
   drawSunlightBeams();
   drawDustMotes();
+  drawPlayfield();
+  drawHeliostatNodes();
+  drawMirrorMounts();
+  drawMovingCollectors();
 }
 
 function drawLoftStructure() {
@@ -344,6 +413,174 @@ function drawDustMotes() {
     ctx.beginPath();
     ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
     ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlayfield() {
+  const { x, y, width, height } = game.playfield;
+
+  ctx.save();
+  // Subtle dark tint to separate gameplay area from background
+  ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+  ctx.fillRect(x, y, width, height);
+
+  // Dashed inner boundary
+  ctx.strokeStyle = "rgba(255, 232, 163, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(x, y, width, height);
+  ctx.setLineDash([]);
+
+  // Corner brass brackets
+  const bLen = 16;
+  ctx.strokeStyle = "#f4d35e";
+  ctx.lineWidth = 3;
+  const corners = [
+    [x, y, 1, 1],
+    [x + width, y, -1, 1],
+    [x, y + height, 1, -1],
+    [x + width, y + height, -1, -1],
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * bLen, cy);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx, cy + dy * bLen);
+    ctx.stroke();
+  }
+
+  // Top HUD bar
+  ctx.fillStyle = "rgba(20, 14, 10, 0.72)";
+  ctx.fillRect(x, y - 34, width, 28);
+  ctx.fillStyle = "#f4d35e";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("HELIOSTAT WEAVING LOFT", x + 12, y - 20);
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "right";
+  ctx.fillText(
+    `Heliostats: ${game.heliostats.length}  |  Mirrors: ${game.mirrorMounts.length}  |  Collectors: ${game.collectors.length}`,
+    x + width - 12,
+    y - 20
+  );
+  ctx.restore();
+}
+
+function drawHeliostatNodes() {
+  ctx.save();
+  for (const node of game.heliostats) {
+    // Outer sun glow
+    const glow = ctx.createRadialGradient(
+      node.x,
+      node.y,
+      4,
+      node.x,
+      node.y,
+      node.radius + 14
+    );
+    glow.addColorStop(0, "rgba(255, 224, 130, 0.9)");
+    glow.addColorStop(1, "rgba(255, 224, 130, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius + 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass housing ring
+    ctx.fillStyle = "#8d5524";
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f4d35e";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Bright solar core
+    ctx.fillStyle = "#fff3b0";
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Directional emitter nozzle
+    ctx.save();
+    ctx.translate(node.x, node.y);
+    ctx.rotate(node.angle);
+    ctx.fillStyle = "#f4d35e";
+    ctx.fillRect(node.radius - 4, -4, 12, 8);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawMirrorMounts() {
+  ctx.save();
+  for (const mount of game.mirrorMounts) {
+    // Wooden & brass pedestal base
+    ctx.fillStyle = "#3d2415";
+    ctx.beginPath();
+    ctx.arc(mount.x, mount.y, mount.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#b08968";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Pivot ring
+    ctx.strokeStyle = "rgba(244, 211, 94, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(mount.x, mount.y, mount.radius - 5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Angled reflective mirror plate
+    ctx.save();
+    ctx.translate(mount.x, mount.y);
+    ctx.rotate(mount.angle);
+
+    // Mirror backing
+    ctx.fillStyle = "#5c3820";
+    ctx.fillRect(-18, -4, 36, 8);
+
+    // Reflective glass surface
+    ctx.fillStyle = "#a8dadc";
+    ctx.fillRect(-16, -3, 32, 3);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawMovingCollectors() {
+  ctx.save();
+  for (const col of game.collectors) {
+    // Draw collector rail/track
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    if (col.axis === "y") {
+      ctx.moveTo(col.x, col.minY);
+      ctx.lineTo(col.x, col.maxY);
+    } else {
+      ctx.moveTo(col.minX, col.y);
+      ctx.lineTo(col.maxX, col.y);
+    }
+    ctx.stroke();
+
+    // Collector body
+    const left = col.x - col.width / 2;
+    const top = col.y - col.height / 2;
+
+    ctx.fillStyle = "#2b4162";
+    ctx.fillRect(left, top, col.width, col.height);
+
+    ctx.strokeStyle = "#f4d35e";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(left, top, col.width, col.height);
+
+    // Inner solar-weave receptor core
+    ctx.fillStyle = "#e07a5f";
+    ctx.fillRect(left + 6, top + 6, col.width - 12, col.height - 12);
   }
   ctx.restore();
 }
